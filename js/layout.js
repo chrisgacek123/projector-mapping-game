@@ -8,11 +8,8 @@ const Layout = (() => {
   const defaults = () => ({
     ref: { w: 1920, h: 1080 },
     clock: { x: 740, y: 540, r: 165 },
-    shelves: [
-      { x: 1210, y: 290, w: 230, h: 34 },
-      { x: 1390, y: 523, w: 230, h: 34 },
-      { x: 1210, y: 756, w: 230, h: 34 },
-    ],
+    // One shelf, right at the edge of the picture. Alignment mode can add more.
+    shelves: [{ x: 1690, y: 523, w: 230, h: 34 }],
     bricks: [], // each brick is four [x, y] corners
   });
 
@@ -20,7 +17,7 @@ const Layout = (() => {
   function parse(raw) {
     const num = (v) => { if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error('bad number'); return v; };
     const pos = (v) => { if (num(v) <= 0) throw new Error('bad size'); return v; };
-    if (!raw || !Array.isArray(raw.shelves) || raw.shelves.length !== 3 || !Array.isArray(raw.bricks)) throw new Error('bad layout');
+    if (!raw || !Array.isArray(raw.shelves) || !Array.isArray(raw.bricks)) throw new Error('bad layout');
     return {
       ref: { w: pos(raw.ref.w), h: pos(raw.ref.h) },
       clock: { x: num(raw.clock.x), y: num(raw.clock.y), r: pos(raw.clock.r) },

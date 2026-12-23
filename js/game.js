@@ -43,7 +43,7 @@ const Game = (() => {
       x, y, r, speed, vx: Math.cos(aim) * speed, vy: Math.sin(aim) * speed,
       rot: rand(0, TAU), spin: rand(-0.8, 0.8), hue: HUES[Math.floor(Math.random() * HUES.length)],
       shape: Array.from({ length: n }, () => rand(0.8, 1.1)),
-      hp: r > 30 * unit ? 2 : 1, bounces: 0, drift: 0, flash: 0, number: 0, ...extra,
+      hp: r > 30 * unit ? 2 : 1, bounces: 0, drift: 0, entering: true, flash: 0, number: 0, ...extra,
     };
     asteroids.push(a);
     return a;
@@ -159,7 +159,13 @@ const Game = (() => {
     a.x += a.vx * dt;
     a.y += a.vy * dt;
 
+    // Off-screen asteroids slip past shelves until they are clear of them inside the picture.
+    // Otherwise a shelf at the very edge would trap whatever arrives from behind it.
+    if (a.x < bounds.x0 || a.x > bounds.x1 || a.y < bounds.y0 || a.y > bounds.y1) a.entering = true;
+    else if (a.entering) a.entering = shelves.some((s) => Geo.circleBox(a.x, a.y, a.r * 0.95, s));
+
     for (const s of shelves) {
+      if (a.entering) break;
       const c = Geo.circleBox(a.x, a.y, a.r * 0.95, s);
       if (!c) continue;
       a.x += c.nx * c.depth;

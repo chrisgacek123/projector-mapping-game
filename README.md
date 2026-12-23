@@ -1,6 +1,6 @@
 # Clock Defense
 
-A projection-mapped arcade game for a brick wall with a round clock and three small shelves. The projector lights the bricks around the real objects; the clock face and shelves stay dark.
+A projection-mapped arcade game for a brick wall with a round clock and a small shelf. The projector lights the bricks around the real objects; the clock face and shelf stay dark.
 
 **[Play the demo](https://chrisgacek123.github.io/projector-mapping-game/?demo)** (keyboard needed; no projector required)
 
@@ -8,7 +8,7 @@ A projection-mapped arcade game for a brick wall with a round clock and three sm
 
 ## The game
 
-Asteroids drift toward the clock, and a turret orbits its rim to stop them. The shelves deflect asteroids. On every real hour a boss wave arrives with one big asteroid per hour, each coming from its own number on the clock. Surviving the wave repairs the clock.
+Asteroids drift toward the clock, and a turret orbits its rim to stop them. The shelf deflects asteroids. On every real hour a boss wave arrives with one big asteroid per hour, each coming from its own number on the clock. Surviving the wave repairs the clock.
 
 **Living Wall** (`L`) wakes the bricks up: they breathe with fake depth shading, veins pulse through the mortar from the clock, and a creature moves behind the wall, lifting bricks as it passes. Hits send ripples and glowing cracks through the bricks.
 
@@ -27,7 +27,7 @@ Asteroids drift toward the clock, and a turret orbits its rim to stop them. The 
 ## Setting it up on a wall
 
 1. Open `index.html` in a browser on the projector's screen and press `F`. There is nothing to install or build.
-2. Press `A`. Drag the circle onto the clock and pull its edge to fit; do the same with the boxes and shelves.
+2. Press `A`. Drag the circle onto the clock and pull its edge to fit; do the same with the box and the shelf. **Add shelf** adds another box, and Backspace removes the selected one.
 3. Press `2` and click the four corners of each brick, in any order. `D` duplicates a brick, the arrow keys nudge, and Backspace undoes the last corner.
 4. Press `A` again to play.
 

@@ -6,7 +6,7 @@ const Align = (() => {
   let active = false, tool = 'shapes', corners = [], picked = null, drag = null, mouse = { x: 0, y: 0 };
 
   const HINTS = {
-    shapes: 'Drag the circle onto the clock and pull its edge to resize. Drag each box onto a shelf and pull its corners. Traced bricks can be adjusted the same way.',
+    shapes: 'Drag the circle onto the clock and pull its edge to resize. Drag each box onto a shelf and pull its corners. Click a box and press Backspace to remove it. Traced bricks can be adjusted the same way.',
     trace: 'Click the four corners of a brick, in any order. The gaps you leave between bricks become the glowing mortar.',
   };
 
@@ -16,6 +16,7 @@ const Align = (() => {
     $('tool-trace').onclick = () => setTool('trace');
     $('save').onclick = () => host.toast(host.changed() ? 'Positions saved' : 'This browser blocked saving. Use Export file.');
     $('done').onclick = () => host.close();
+    $('add-shelf').onclick = addShelf;
     $('clear').onclick = clearBricks;
     $('export').onclick = exportFile;
     $('import').onclick = () => $('file').click();
@@ -48,6 +49,15 @@ const Align = (() => {
     $('count').textContent = n ? `${n} brick${n === 1 ? '' : 's'} traced.` : 'No bricks traced yet. Living Wall uses a sample wall until you trace some.';
   }
   function commit() { if (!host.changed()) host.toast('This browser blocked saving. Use Export file.'); refresh(); }
+
+  function addShelf() {
+    const { shelves, ref } = host.getLayout();
+    const shelf = { x: ref.w * 0.6, y: ref.h * 0.3, w: 230, h: 34 };
+    shelves.push(shelf);
+    setTool('shapes');
+    picked = { kind: 'shelf', item: shelf, corner: -1 };
+    commit();
+  }
 
   function clearBricks() {
     const { bricks } = host.getLayout();
@@ -163,6 +173,7 @@ const Align = (() => {
       if (corners.length) corners.pop();
       else if (tool === 'trace' && bricks.length) { corners = bricks.pop().slice(0, 3); commit(); }
       else if (picked && picked.kind === 'brick') { bricks.splice(bricks.indexOf(picked.item), 1); picked = null; commit(); }
+      else if (picked && picked.kind === 'shelf') { const { shelves } = host.getLayout(); shelves.splice(shelves.indexOf(picked.item), 1); picked = null; commit(); }
     } else if (e.code === 'KeyD') {
       const source = picked && picked.kind === 'brick' ? picked.item : bricks[bricks.length - 1];
       if (!source) return true;
