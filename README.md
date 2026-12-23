@@ -12,6 +12,22 @@ Asteroids drift toward the clock, and a turret orbits its rim to stop them. The 
 
 **Living Wall** (`L`) wakes the bricks up: they breathe with fake depth shading, veins pulse through the mortar from the clock, and a creature moves behind the wall, lifting bricks as it passes. Hits send ripples and glowing cracks through the bricks.
 
+## The light show
+
+Press `S` for effects without the game ([try it](https://chrisgacek123.github.io/projector-mapping-game/?demo&show)). Each brick becomes a 3D block lit by the clock, with shadows falling away from it. Eight scenes flow into each other: Breathe, Clockwork (follows the real second hand), Tide, Flip, Rain, Vortex, Shuffle and Void. On the hour, the clock sends one shock wave through the wall per strike.
+
+| Key | In the light show |
+| --- | --- |
+| S | Light show on or off |
+| ← → | Previous or next scene |
+| Space | Stay on this scene, or go back to changing automatically |
+| C | Clock face lit or dark |
+| H | Test the hour strike |
+
+Add `?show` to the address to start in the light show.
+
+## Game keys
+
 | Key | Action |
 | --- | --- |
 | ← → | Rotate the turret |
@@ -40,6 +56,7 @@ Plain JavaScript and one 2D canvas, with no libraries.
 
 - `js/layout.js` stores the traced positions and checks imported files.
 - `js/wall.js` runs Living Wall. It turns the gaps between traced bricks into a network, then grows a shortest-path tree through it from the clock; that tree is the veins.
+- `js/show.js` is the light show. A scene gives each brick a height, tilt, slide and color; the drawing code turns that into a shaded block.
 - `js/game.js` runs the game at a fixed time step.
 - `js/align.js` is alignment mode.
-- `js/main.js` handles input and drawing. It paints the clock and shelves black last, so no effect can light them.
+- `js/main.js` handles input and drawing. It paints the shelves black last, and the clock face too unless the light show is using it.

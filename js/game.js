@@ -95,6 +95,9 @@ const Game = (() => {
     if (now.getMinutes() < 5) pendingHour = now.getHours() % 12 || 12;
   }
 
+  // Hands the waiting hour to another mode instead of starting a wave.
+  function takeHour() { const h = pendingHour; pendingHour = null; return h; }
+
   function say(title, detail, seconds) { banner = { title, detail, left: seconds }; }
 
   // ---------- effects ----------
@@ -370,13 +373,13 @@ const Game = (() => {
       if (detail) label(ctx, detail, tx, ty + 56 * unit, 25, '#fff', 'center');
     }
     if (state === 'title') {
-      label(ctx, '← → rotate   Space fire   L living wall   A align   F fullscreen   P pause   H test boss wave',
+      label(ctx, '← → rotate   Space fire   L living wall   S light show   A align   F fullscreen   P pause   H test boss wave',
         (bounds.x0 + bounds.x1) / 2, bounds.y1 - m, 19, '#9be8ff', 'center');
     }
   }
 
   return {
-    setLayout, setBounds, update, checkHour, startBossWave, pressSpace, togglePause, draw, drawText, start,
+    setLayout, setBounds, update, checkHour, takeHour, startBossWave, pressSpace, togglePause, draw, drawText, start,
     get info() { return { state, paused, score, health, level, asteroids, shots, boss, pendingHour, turret }; },
   };
 })();

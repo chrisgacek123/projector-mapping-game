@@ -440,6 +440,7 @@ const Wall = (() => {
     build, buildMask, toggle, wakeUp, hit, update, draw,
     get on() { return on; },
     get bricks() { return bricks; },
+    get size() { return { brickW, brickH, gap }; },
     get stats() { return { bricks: bricks.length, veins: veins.length, gap, ripples: ripples.length, cracks: cracks.length, creature, age }; },
   };
 })();

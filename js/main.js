@@ -30,6 +30,7 @@
     layout = next;
     Game.setLayout(layout);
     Wall.build(layout);
+    Show.build(layout);
     resize();
   }
 
@@ -71,7 +72,38 @@
   canvas.addEventListener('pointerup', () => Align.up());
   canvas.addEventListener('pointercancel', () => Align.up());
 
+  function setShow(value) {
+    keys.clear();
+    Show.toggle(value);
+    keepAwake();
+  }
+
+  // The show runs without anyone touching the keyboard, so ask the screen not to go to sleep.
+  let awake = null;
+  async function keepAwake() {
+    try {
+      if (!Show.on) { const lock = awake; awake = null; if (lock) await lock.release(); }
+      else if (navigator.wakeLock && !document.hidden && (!awake || awake.released)) awake = await navigator.wakeLock.request('screen');
+    } catch { /* optional */ }
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+
+  const chimeNow = () => new Date().getHours() % 12 || 12;
+
+  // Keys that mean something else during the light show.
+  const SHOW_ACTIONS = {
+    ArrowRight: () => toast(Show.go(1)),
+    ArrowLeft: () => toast(Show.go(-1)),
+    Space: () => toast(Show.hold() ? `Staying on ${Show.scene}` : 'Changing scenes automatically'),
+    KeyC: () => toast(Show.toggleFace() ? 'Clock face lit' : 'Clock face dark'),
+    KeyH: () => Show.chime(chimeNow()),
+    KeyL: () => { setShow(false); if (!Wall.on) Wall.toggle(); },
+    KeyW: () => {},
+    KeyP: () => {},
+  };
+
   const ACTIONS = {
+    KeyS: () => setShow(!Show.on),
     KeyA: () => setAligning(!Align.active),
     KeyF: () => {
       const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -81,7 +113,7 @@
     KeyL: () => { if (Align.active) setAligning(false); Wall.toggle(); },
     KeyW: () => { if (Wall.on) Wall.wakeUp(); },
     KeyP: () => Game.togglePause(),
-    KeyH: () => { if (!Game.info.paused) Game.startBossWave(new Date().getHours() % 12 || 12); },
+    KeyH: () => { if (!Game.info.paused) Game.startBossWave(chimeNow()); },
   };
 
   addEventListener('keydown', (e) => {
@@ -90,6 +122,11 @@
       if (['Enter', 'Space'].includes(e.code) && document.activeElement !== document.body) return; // let buttons work
       if (Align.key(e)) { e.preventDefault(); return; }
       if (!['KeyA', 'KeyF', 'KeyB', 'KeyL'].includes(e.code)) return;
+    }
+    if (Show.on && !Align.active && SHOW_ACTIONS[e.code]) {
+      e.preventDefault();
+      if (!e.repeat) SHOW_ACTIONS[e.code]();
+      return;
     }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) {
       e.preventDefault();
@@ -113,10 +150,12 @@
       return;
     }
     const now = new Date();
-    ctx.fillStyle = '#24211e';
-    ctx.beginPath();
-    Geo.clockArc(ctx, clock);
-    ctx.fill();
+    if (!faceLit()) {
+      ctx.fillStyle = '#24211e';
+      ctx.beginPath();
+      Geo.clockArc(ctx, clock);
+      ctx.fill();
+    }
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#6d6860';
     const hand = (turns, from, to, width) => {
@@ -153,12 +192,13 @@
     ctx.restore();
   }
 
-  // Nothing may light the clock face or the shelves, so they are painted black after everything else.
+  const faceLit = () => Show.on && Show.faceLit;
+
+  // Nothing may light the shelves or, outside the light show, the clock face.
+  // They are painted black after everything else.
   function keepDark() {
     ctx.fillStyle = '#000';
-    ctx.beginPath();
-    Geo.clockArc(ctx, layout.clock);
-    ctx.fill();
+    if (!faceLit()) { ctx.beginPath(); Geo.clockArc(ctx, layout.clock); ctx.fill(); }
     for (const q of layout.shelves) { ctx.beginPath(); Geo.tracePath(ctx, q); ctx.fill(); }
   }
 
@@ -169,15 +209,19 @@
     applyView(ctx);
     if (Align.active) { Align.draw(ctx, bounds); return; }
     if (simulate) drawSimulated(false);
-    Wall.draw(ctx, applyView);
-    Game.draw(ctx);
-    drawBloom();
-    Game.drawText(ctx);
+    if (Show.on) { Show.draw(ctx); drawBloom(); }
+    else {
+      Wall.draw(ctx, applyView);
+      Game.draw(ctx);
+      drawBloom();
+      Game.drawText(ctx);
+    }
     keepDark();
     if (simulate) drawSimulated(true);
   }
 
   function advance(seconds) {
+    if (Show.on) { Show.update(seconds); return; } // the game waits, frozen
     for (let left = seconds; left > 1e-6; left -= STEP) Game.update(Math.min(STEP, left), keys);
     if (!Game.info.paused) Wall.update(seconds);
   }
@@ -187,14 +231,16 @@
     const dt = Geo.clamp((now - last) / 1000, 0, 0.1);
     last = now;
     Game.checkHour();
+    if (Show.on) { const hour = Game.takeHour(); if (hour) Show.chime(hour); }
     if (!Align.active) advance(dt);
     render();
     requestAnimationFrame(frame);
   }
 
   useLayout(layout);
+  if (new URLSearchParams(location.search).has('show')) setShow(true);
   requestAnimationFrame(frame);
 
   // For testing from the browser console.
-  window.ClockDefense = { Game, Wall, Align, advance, render, get layout() { return layout; } };
+  window.ClockDefense = { Game, Wall, Show, Align, advance, render, get layout() { return layout; } };
 })();
