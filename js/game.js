@@ -299,7 +299,7 @@ const Game = (() => {
       ctx.stroke();
     }
     ctx.restore();
-    if (a.number) label(ctx, String(a.number), a.x, a.y, 56, '#fff', 'center');
+    if (a.number) label(ctx, String(a.number), a.x, a.y, 56 * unit, '#fff', 'center');
   }
 
   // Health marks and turret sit just outside the clock, which itself stays dark.
@@ -339,23 +339,25 @@ const Game = (() => {
   }
 
   function label(ctx, text, x, y, size, color, align) {
-    ctx.font = `700 ${size * unit}px ${FONT}`;
+    ctx.font = `700 ${size}px ${FONT}`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = size * 0.3 * unit;
+    ctx.lineWidth = size * 0.3;
     ctx.strokeStyle = '#000';
     ctx.strokeText(text, x, y);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
   }
 
+  const HELP = '← → rotate   Space fire   L living wall   S light show   A align   F fullscreen   P pause   H test boss wave';
+
+  // Text keeps its own size, whatever the size of the clock, and always stays inside the picture.
   function drawText(ctx) {
-    const { x, y, rx, ry, tilt } = layout.clock, m = 36 * unit;
-    const r = Math.hypot(rx * Math.sin(tilt), ry * Math.cos(tilt)); // half the clock's height
+    const u = layout.ref.h / 1080, m = 48 * u;
     if (state !== 'title') {
-      label(ctx, String(score), bounds.x0 + m, bounds.y0 + m * 1.2, 42, '#ffe600', 'left');
-      label(ctx, `LEVEL ${level}`, bounds.x0 + m, bounds.y0 + m * 2.4, 20, '#00e5ff', 'left');
+      label(ctx, String(score), bounds.x0 + m, bounds.y0 + m, 42 * u, '#ffe600', 'left');
+      label(ctx, `LEVEL ${level}`, bounds.x0 + m, bounds.y0 + m + 42 * u, 20 * u, '#00e5ff', 'left');
     }
     let title, detail;
     if (paused) [title, detail] = ['PAUSED', 'P to resume'];
@@ -363,19 +365,35 @@ const Game = (() => {
     else if (state === 'over') [title, detail] = ["TIME'S UP", `Score ${score} · Best ${best} · Space to play again`];
     else if (banner) ({ title, detail } = banner);
     if (title) {
-      // Whichever side of the clock has more room.
-      const above = y - r - bounds.y0 > bounds.y1 - y - r;
-      const ty = above ? y - r - 150 * unit : y + r + 120 * unit;
-      ctx.font = `700 ${68 * unit}px ${FONT}`;
-      const half = Math.max(260 * unit, ctx.measureText(title).width / 2) + m;
-      const tx = clamp(x, bounds.x0 + half, Math.max(bounds.x0 + half, bounds.x1 - half));
-      label(ctx, title, tx, ty, 68, '#ff2e88', 'center');
-      if (detail) label(ctx, detail, tx, ty + 56 * unit, 25, '#fff', 'center');
+      const widest = (size, text) => { ctx.font = `700 ${size}px ${FONT}`; return ctx.measureText(text).width; };
+      const spot = findRoom(Math.max(widest(68 * u, title), widest(25 * u, detail || '')) + 24 * u, 130 * u, m);
+      label(ctx, title, spot.x, spot.y - 25 * u * spot.scale, 68 * u * spot.scale, '#ff2e88', 'center');
+      if (detail) label(ctx, detail, spot.x, spot.y + 40 * u * spot.scale, 25 * u * spot.scale, '#fff', 'center');
     }
-    if (state === 'title') {
-      label(ctx, '← → rotate   Space fire   L living wall   S light show   A align   F fullscreen   P pause   H test boss wave',
-        (bounds.x0 + bounds.x1) / 2, bounds.y1 - m, 19, '#9be8ff', 'center');
+    if (state === 'title') label(ctx, HELP, (bounds.x0 + bounds.x1) / 2, bounds.y1 - m, 19 * u, '#9be8ff', 'center');
+  }
+
+  // The side of the clock where a w x h block of text fits best: its middle, and how far to shrink it.
+  function findRoom(w, h, m) {
+    const { clock, shelves } = layout, { x, y, rx, ry, tilt } = clock, sin = Math.sin(tilt), cos = Math.cos(tilt);
+    // Half the clock's width and height, with room for the turret.
+    const cw = Math.hypot(rx * cos, ry * sin) + 70 * unit, ch = Math.hypot(rx * sin, ry * cos) + 70 * unit;
+    const x0 = bounds.x0 + m, x1 = bounds.x1 - m, y0 = bounds.y0 + m, y1 = bounds.y1 - m * 1.7; // the keys are listed below y1
+    let best = null;
+    for (const [l, t, r, b] of [[x0, y + ch, x1, y1], [x0, y0, x1, y - ch], [x + cw, y0, x1, y1], [x0, y0, x - cw, y1]]) {
+      const scale = Math.min(1, (r - l) / w, (b - t) / h);
+      if (scale <= 0) continue;
+      const hw = (w * scale) / 2, hh = (h * scale) / 2;
+      const spot = { scale, x: clamp(x, l + hw, r - hw), y: clamp(y, t + hh, b - hh) };
+      // Shelves are painted black, so text there would lose a piece.
+      const cut = shelves.some((q) => {
+        const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+        return Math.max(...xs) > spot.x - hw && Math.min(...xs) < spot.x + hw && Math.max(...ys) > spot.y - hh && Math.min(...ys) < spot.y + hh;
+      });
+      const worth = cut ? scale * 0.4 : scale;
+      if (!best || worth > best.worth) best = { ...spot, worth };
     }
+    return best || { x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale: 1 };
   }
 
   return {
