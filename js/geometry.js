@@ -77,6 +77,9 @@ const Geo = {
   // "Dial" angles are angles on the real, round clock. Mapping them onto the ellipse keeps
   // the turret's speed and the hour positions even on the wall.
   clockSize: (c) => Math.sqrt(c.rx * c.ry),
+  // The clock's white face, inside its frame: a smaller ellipse, `face` times the size and moved by
+  // (faceX, faceY), because a thick frame hides a little more of one side from a low projector.
+  clockFace: (c) => ({ x: c.x + c.faceX, y: c.y + c.faceY, rx: c.rx * c.face, ry: c.ry * c.face, tilt: c.tilt }),
   spin(x, y, a) { const s = Math.sin(a), k = Math.cos(a); return [x * k - y * s, x * s + y * k]; },
   // Point at a dial angle, `out` units outside the rim (or a fraction of the way to it).
   clockPoint(c, dial, out = 0, fraction = 1) {

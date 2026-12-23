@@ -9,7 +9,7 @@ const Layout = (() => {
 
   const defaults = () => ({
     ref: { w: 1920, h: 1080 },
-    clock: { x: 740, y: 540, rx: 165, ry: 165, tilt: 0 },
+    clock: { x: 740, y: 540, rx: 165, ry: 165, tilt: 0, face: 0.82, faceX: 0, faceY: 0 },
     // One shelf, right at the edge of the picture. Alignment mode can add more.
     shelves: [boxQuad(1690, 523, 230, 34)], // four [x, y] corners each
     bricks: [], // each brick is four [x, y] corners
@@ -28,7 +28,8 @@ const Layout = (() => {
     return {
       ref: { w: pos(raw.ref.w), h: pos(raw.ref.h) },
       // Older layouts stored a round clock (r) and upright boxes (x, y, w, h).
-      clock: { x: num(clock.x), y: num(clock.y), rx: pos(clock.rx ?? clock.r), ry: pos(clock.ry ?? clock.r), tilt: num(clock.tilt ?? 0) },
+      clock: { x: num(clock.x), y: num(clock.y), rx: pos(clock.rx ?? clock.r), ry: pos(clock.ry ?? clock.r), tilt: num(clock.tilt ?? 0),
+        face: Geo.clamp(num(clock.face ?? 0.82), 0.2, 1), faceX: num(clock.faceX ?? 0), faceY: num(clock.faceY ?? 0) },
       shelves: raw.shelves.map((s) => (Array.isArray(s) ? quad(s) : boxQuad(num(s.x), num(s.y), pos(s.w), pos(s.h)))),
       bricks: raw.bricks.map(quad),
     };

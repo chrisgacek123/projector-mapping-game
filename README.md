@@ -43,7 +43,7 @@ Add `?show` to the address to start in the light show.
 ## Setting it up on a wall
 
 1. Open `index.html` in a browser on the projector's screen and press `F`. There is nothing to install or build.
-2. Press `A`. Drag the circle onto the clock. If the projector sits low or to one side, the clock is an ellipse in the picture: pull the white dots to stretch a side, pull the edge between them to resize, and turn the pink knob to tilt.
+2. Press `A`. Drag the circle onto the clock. If the projector sits low or to one side, the clock is an ellipse in the picture: pull the white dots to stretch a side, pull the edge between them to resize, and turn the pink knob to tilt. Then pull the orange ring to the edge of the clock's face, so the light show leaves the frame around it dark.
 3. Move each corner of the box so it covers every part of the shelf that the light hits, including the underside when the projector is below it. The top edge of the box then sits where the shelf's shadow ends on the wall. **Add shelf** adds another box, and Backspace removes the selected one.
 4. Press `2` and click the four corners of each brick, in any order. `D` duplicates a brick, the arrow keys nudge, and Backspace undoes the last corner.
 5. Press `A` again to play.
@@ -59,4 +59,4 @@ Plain JavaScript and one 2D canvas, with no libraries.
 - `js/show.js` is the light show. A scene gives each brick a height, tilt, slide and color; the drawing code turns that into a shaded block.
 - `js/game.js` runs the game at a fixed time step.
 - `js/align.js` is alignment mode.
-- `js/main.js` handles input and drawing. It paints the shelves black last, and the clock face too unless the light show is using it.
+- `js/main.js` handles input and drawing. It paints the shelves and the clock's frame black last, and the clock face too unless the light show is using it.

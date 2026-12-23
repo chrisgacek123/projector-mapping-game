@@ -150,20 +150,17 @@
       return;
     }
     const now = new Date();
-    if (!faceLit()) {
-      ctx.fillStyle = '#24211e';
-      ctx.beginPath();
-      Geo.clockArc(ctx, clock);
-      ctx.fill();
-    }
+    const face = Geo.clockFace(clock);
+    ctx.fillStyle = '#24211e';
+    clockCover();
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#6d6860';
     const hand = (turns, from, to, width) => {
       const a = turns * TAU - Math.PI / 2;
-      ctx.lineWidth = width * Geo.clockSize(clock);
+      ctx.lineWidth = width * Geo.clockSize(face);
       ctx.beginPath();
-      ctx.moveTo(...Geo.clockPoint(clock, a, 0, from));
-      ctx.lineTo(...Geo.clockPoint(clock, a, 0, to));
+      ctx.moveTo(...Geo.clockPoint(face, a, 0, from));
+      ctx.lineTo(...Geo.clockPoint(face, a, 0, to));
       ctx.stroke();
     };
     for (let i = 0; i < 12; i++) hand(i / 12, 0.82, 0.9, 0.025);
@@ -194,11 +191,24 @@
 
   const faceLit = () => Show.on && Show.faceLit;
 
-  // Nothing may light the shelves or, outside the light show, the clock face.
+  // Fills the whole clock or, while its face is lit, only the frame around the face.
+  function clockCover() {
+    ctx.beginPath();
+    Geo.clockArc(ctx, layout.clock);
+    ctx.closePath();
+    if (faceLit()) {
+      const face = Geo.clockFace(layout.clock);
+      ctx.moveTo(...Geo.clockPoint(face, 0));
+      Geo.clockArc(ctx, face);
+    }
+    ctx.fill('evenodd');
+  }
+
+  // Nothing may light the shelves, the clock's frame or, outside the light show, its face.
   // They are painted black after everything else.
   function keepDark() {
     ctx.fillStyle = '#000';
-    if (!faceLit()) { ctx.beginPath(); Geo.clockArc(ctx, layout.clock); ctx.fill(); }
+    clockCover();
     for (const q of layout.shelves) { ctx.beginPath(); Geo.tracePath(ctx, q); ctx.fill(); }
   }
 

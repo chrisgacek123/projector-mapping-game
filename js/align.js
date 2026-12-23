@@ -6,7 +6,7 @@ const Align = (() => {
   let active = false, tool = 'shapes', corners = [], picked = null, drag = false, mouse = { x: 0, y: 0 }, pointing = false;
 
   const HINTS = {
-    shapes: 'Clock: drag it into place, pull a white dot to stretch that side, pull the edge between dots to resize, and turn the pink knob to tilt. Shelf: move each corner so the box covers every part the light hits, underside included. Its top edge then marks where the shadow ends. Backspace removes a shelf.',
+    shapes: 'Clock: drag it into place, pull a white dot to stretch that side, pull the edge between dots to resize, and turn the pink knob to tilt. Orange ring: pull it to the edge of the white face, so the frame around it stays dark; click it and use the arrow keys to shift it. Shelf: move each corner so the box covers every part the light hits, underside included. Its top edge then marks where the shadow ends. Backspace removes a shelf.',
     trace: 'Click the four corners of a brick, in any order. The gaps you leave between bricks become the glowing mortar.',
   };
 
@@ -94,7 +94,7 @@ const Align = (() => {
   // ---------- pointer ----------
 
   // Handles on the clock: right, bottom, left and top of the ellipse, then the tilt knob above it.
-  const RIM = 5, TILT = 4;
+  const RIM = 5, TILT = 4, FACE = 6; // FACE is the ring around the white face
   function clockHandles(c) {
     const at = (x, y) => { const [dx, dy] = Geo.spin(x, y, c.tilt); return [c.x + dx, c.y + dy]; };
     return [at(c.rx, 0), at(0, c.ry), at(-c.rx, 0), at(0, -c.ry), at(0, -c.ry - 45 / host.scale())];
@@ -110,7 +110,8 @@ const Align = (() => {
     }
     const handle = clockHandles(clock).findIndex(near), { gap } = Geo.toClock(clock, x, y);
     if (handle >= 0) return { kind: 'clock', item: clock, corner: handle };
-    if (Math.abs(gap) < reach) return { kind: 'clock', item: clock, corner: RIM };
+    const toFace = Math.abs(Geo.toClock(Geo.clockFace(clock), x, y).gap);
+    if (Math.min(Math.abs(gap), toFace) < reach) return { kind: 'clock', item: clock, corner: toFace < Math.abs(gap) ? FACE : RIM };
     for (const s of shelves) if (Geo.inQuad(x, y, s)) return { kind: 'shelf', item: s, corner: -1 };
     if (gap < 0) return { kind: 'clock', item: clock, corner: -1 };
     let best = null, bestD = reach;
@@ -133,6 +134,7 @@ const Align = (() => {
   function move({ kind, item, corner }, dx, dy) {
     if (kind !== 'clock') (corner < 0 ? item : [item[corner]]).forEach((p) => { p[0] += dx; p[1] += dy; });
     else if (corner < 0) { item.x += dx; item.y += dy; }
+    else if (corner === FACE) { item.faceX += dx; item.faceY += dy; }
     else if (corner === RIM) resizeClock(item, 1 + (dx - dy) / Geo.clockSize(item));
     else if (corner === TILT) item.tilt += (dx + dy) / (item.ry + 45 / host.scale());
     else {
@@ -174,6 +176,9 @@ const Align = (() => {
       if (kind === 'clock' && corner === RIM) {
         const before = Math.hypot(mouse.x - item.x, mouse.y - item.y);
         if (before > 1) resizeClock(item, Math.hypot(next.x - item.x, next.y - item.y) / before);
+      } else if (kind === 'clock' && corner === FACE) {
+        const f = Geo.clockFace(item), before = Math.hypot(mouse.x - f.x, mouse.y - f.y);
+        if (before > 1) item.face = Geo.clamp(item.face * Math.hypot(next.x - f.x, next.y - f.y) / before, 0.2, 1);
       } else if (kind === 'clock' && corner === TILT) {
         const by = turn(next) - turn(mouse);
         item.tilt += Math.atan2(Math.sin(by), Math.cos(by));
@@ -245,6 +250,10 @@ const Align = (() => {
     // Cross through the middle, matching the 12-6 and 9-3 lines of the dial.
     ctx.moveTo(...handles[0]); ctx.lineTo(...handles[2]);
     ctx.moveTo(...handles[1]); ctx.lineTo(...handles[TILT]);
+    ctx.stroke();
+    ctx.strokeStyle = picked && picked.item === clock && picked.corner === FACE ? '#fff' : '#ff8a00';
+    ctx.beginPath();
+    Geo.clockArc(ctx, Geo.clockFace(clock));
     ctx.stroke();
     handles.forEach((p, i) => dot(p[0], p[1], picked && picked.item === clock && picked.corner === i ? '#ffe600' : i === TILT ? '#ff2e88' : '#fff'));
     for (const s of shelves) {

@@ -20,7 +20,7 @@ const Show = (() => {
   //   h, h2 front and back hue · l brightness · g, gh brightness and hue of the light behind the wall
 
   const SCENES = [
-    { name: 'Breathe', face: 'tunnel', hue: 300, pose(b, p, t) {
+    { name: 'Breathe', hue: 300, pose(b, p, t) {
       const a = t * 1.15 - b.k * 0.0062 + b.r1 * 0.7, w = 0.5 + 0.5 * Math.sin(a);
       p.z = -0.55 + 2 * Math.pow(w, 1.4);
       p.tu = 0.35 * Math.cos(a) * b.ax;
@@ -29,7 +29,7 @@ const Show = (() => {
       p.l = 13 + 37 * w;
       p.g = 14 + 40 * (1 - w); p.gh = p.h + 140;
     } },
-    { name: 'Clockwork', face: 'swirl', hue: 45, pose(b, p) {
+    { name: 'Clockwork', hue: 45, pose(b, p) {
       // The real second hand sweeps the wall and lifts bricks like piano keys.
       const now = new Date(), s = now.getSeconds() + now.getMilliseconds() / 1000, m = now.getMinutes() + s / 60;
       const hand = (turns) => turns * TAU - Math.PI / 2;
@@ -43,7 +43,7 @@ const Show = (() => {
       p.l = 9 + 26 * trail + 24 * key + 16 * tick + 30 * Math.max(minute, hour);
       p.g = 10 + 45 * tick; p.gh = 30;
     } },
-    { name: 'Tide', face: 'tunnel', hue: 195, pose(b, p, t) {
+    { name: 'Tide', hue: 195, pose(b, p, t) {
       const a = (b.cx + b.cy * 0.55) * 0.0062 / unit - t * 1.25, a2 = (b.cx * 0.4 - b.cy) * 0.011 / unit - t * 0.85;
       const h = Math.sin(a) + 0.5 * Math.sin(a2), foam = smooth((h - 0.65) / 0.8);
       p.z = 0.75 + 0.95 * h;
@@ -54,7 +54,7 @@ const Show = (() => {
       p.l = 22 + 12 * h + 26 * foam;
       p.g = 12 + 34 * (1 - foam); p.gh = 322;
     } },
-    { name: 'Flip', face: 'swirl', hue: 325, pose(b, p, t) {
+    { name: 'Flip', hue: 325, pose(b, p, t) {
       const at = t / 6.5 - b.k * 0.0007 - b.r1 * 0.035, n = Math.floor(at), turn = smooth((at - n) / 0.24);
       const color = (i) => i * 137 + 35 * Math.sin(b.dial * 2 + i) + b.r2 * 22;
       p.rx = turn * Math.PI;
@@ -63,7 +63,7 @@ const Show = (() => {
       p.l = 32 + 10 * Math.sin(p.rx);
       p.g = 12 + 48 * Math.sin(p.rx); p.gh = 45;
     } },
-    { name: 'Rain', face: 'tunnel', hue: 215, pose(b, p) {
+    { name: 'Rain', hue: 215, pose(b, p) {
       let sum = 0, x = 0, y = 0, pull = 0;
       for (const d of drops) {
         const far = Math.hypot(b.cx - d.x, b.cy - d.y) / unit, off = (far - d.age * 300) / 75;
@@ -77,7 +77,7 @@ const Show = (() => {
       p.l = 10 + 44 * wet;
       p.g = 9 + 50 * wet; p.gh = p.h + 40;
     } },
-    { name: 'Vortex', face: 'swirl', hue: 180, pose(b, p, t) {
+    { name: 'Vortex', hue: 180, pose(b, p, t) {
       const a = b.dial * 3 + b.k * 0.0085 - t * 1.5, s = Math.sin(a), arm = Math.pow(0.5 + 0.5 * s, 2);
       p.z = -0.35 + 2 * arm;
       p.sx = -b.ay * Math.cos(a) * H * 0.34;
@@ -87,7 +87,7 @@ const Show = (() => {
       p.l = 14 + 38 * arm;
       p.g = 12 + 32 * (1 - arm); p.gh = p.h + 180;
     } },
-    { name: 'Shuffle', face: 'tunnel', hue: 145, pose(b, p, t) {
+    { name: 'Shuffle', hue: 145, pose(b, p, t) {
       const m = swap.moves.get(b);
       p.z = 0.3 + 0.12 * Math.sin(t * 1.3 + b.r1 * TAU);
       p.h = b.color;
@@ -102,7 +102,7 @@ const Show = (() => {
       p.l += arc * (m.over ? 14 : -8);
       p.g += arc * 40;
     } },
-    { name: 'Void', face: 'eye', hue: 20, pose(b, p, t) {
+    { name: 'Void', hue: 20, pose(b, p, t) {
       // The wall bursts open, hangs in the air over a molten glow, then pulls itself back together.
       const f = mod(t, 15) - b.k * 0.0016 - b.r1 * 0.7, e = smooth((f - 0.6) / 2.4) * (1 - smooth((f - 7.5) / 3));
       const fly = b.r2 < 0.7 ? e : e * 0.12, way = b.r1 > 0.5 ? 1 : -1, float = Math.sin(t * 0.9 + b.r2 * 20);
@@ -345,78 +345,19 @@ const Show = (() => {
     }
   }
 
+  // One solid color on the white face, slowly breathing. A new scene's color grows from the middle.
   function drawFace(ctx) {
-    ctx.save();
-    ctx.beginPath();
-    Geo.clockArc(ctx, clock);
-    ctx.clip();
-    ctx.fillStyle = '#000';
-    ctx.fill();
-    // From here on the clock is a circle of radius 1, whatever ellipse it is on the wall.
-    ctx.translate(clock.x, clock.y);
-    ctx.rotate(clock.tilt);
-    ctx.scale(clock.rx, clock.ry);
-    ctx.rotate(-clock.tilt);
-    const a = SCENES[last], b = SCENES[scene], t = smooth(morph), wake = smooth(age / 1.5);
-    if (t < 1) { ctx.globalAlpha = wake; FACE[a.face](ctx, a.hue); }
-    ctx.globalAlpha = wake * t;
-    FACE[b.face](ctx, b.hue);
-    ctx.restore();
-  }
-
-  const disc = (ctx, x, y, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
-
-  const FACE = {
-    // A tunnel through the clock into the wall, its far end drifting around.
-    tunnel(ctx, hue) {
-      const n = 11, slide = mod(time * 0.9, 2);
-      for (let i = n + 1; i > 0; i--) {
-        const r = Math.pow(clamp((i + slide - 1) / n, 0, 1.1), 1.5) * 1.05, deep = 1 - Math.min(1, r);
-        disc(ctx, deep * 0.24 * Math.cos(time * 0.5), deep * 0.24 * Math.sin(time * 0.7), r,
-          i % 2 ? hsl(hue + deep * 130 + time * 12, 10 + 48 * r) : hsl(hue + 40 + deep * 130, 3 + 7 * r));
-      }
-    },
-    // Curved blades turning like a turbine.
-    swirl(ctx, hue) {
-      const blades = 12;
-      for (let i = 0; i < blades; i++) {
-        const a = (i / blades) * TAU + time * 0.45, step = TAU / blades;
-        const point = (r, turn) => [r * Math.cos(a + turn + r * 1.5), r * Math.sin(a + turn + r * 1.5)];
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        for (let k = 1; k <= 12; k++) ctx.lineTo(...point(k * 0.09, 0));
-        for (let k = 12; k > 0; k--) ctx.lineTo(...point(k * 0.09, step * 0.62));
-        ctx.closePath();
-        const shade = ctx.createRadialGradient(0, 0, 0.1, 0, 0, 1);
-        shade.addColorStop(0, hsl(hue + i * 30 + time * 20, 12));
-        shade.addColorStop(1, hsl(hue + i * 30 + time * 20, 56));
-        ctx.fillStyle = shade;
-        ctx.fill();
-      }
-      disc(ctx, 0, 0, 0.13 + 0.03 * Math.sin(time * 2.3), hsl(hue, 75));
-    },
-    // The clock becomes an eye that looks around the room and blinks.
-    eye(ctx, hue) {
-      const look = (s) => { const k = Math.floor(time / 2.3), t = smooth((time / 2.3 - k) * 5); return lerp(hash(k + s), hash(k + 1 + s), t) - 0.5; };
-      const x = look(3) * 0.75, y = look(50) * 0.4, blink = mod(time, 5.3), open = blink < 0.36 ? Math.abs(blink / 0.18 - 1) : 1;
-      disc(ctx, 0, 0, 1.02, hsl(hue - 20, 9));
-      ctx.save();
+    const f = Geo.clockFace(clock), wake = smooth(age / 1.5);
+    const light = (38 + 9 * Math.sin(time * 0.8) + 25 * strike()) * wake;
+    const paint = (hue, size) => {
+      ctx.fillStyle = hsl(hue + 12 * Math.sin(time * 0.15), light);
       ctx.beginPath();
-      ctx.moveTo(-1, 0); ctx.quadraticCurveTo(0, -1.5 * open, 1, 0); ctx.quadraticCurveTo(0, 1.5 * open, -1, 0);
-      ctx.clip();
-      disc(ctx, 0, 0, 1, hsl(48, 80));
-      disc(ctx, x, y, 0.53, hsl(hue - 15, 28));
-      ctx.lineWidth = 0.022;
-      for (let i = 0; i < 48; i++) {
-        const a = (i / 48) * TAU, r = 0.42 + 0.09 * hash(i + 5);
-        ctx.strokeStyle = hsl(hue + 35 * hash(i + 9), 42 + 26 * hash(i + 31));
-        ctx.beginPath(); ctx.moveTo(x + 0.15 * Math.cos(a), y + 0.15 * Math.sin(a)); ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); ctx.stroke();
-      }
-      disc(ctx, x, y, 0.23 + 0.05 * Math.sin(time * 1.4), '#000');
-      disc(ctx, x - 0.13, y - 0.15, 0.07, '#fff');
-      ctx.restore();
-    },
-  };
+      Geo.clockArc(ctx, { ...f, rx: f.rx * size, ry: f.ry * size });
+      ctx.fill();
+    };
+    if (morph < 1) paint(SCENES[last].hue, 1);
+    paint(SCENES[scene].hue, smooth(morph));
+  }
 
   return {
     build, toggle, go, hold, toggleFace, chime, update, draw,
