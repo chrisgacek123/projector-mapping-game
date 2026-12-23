@@ -66,7 +66,8 @@
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     Align.down(e);
   });
-  canvas.addEventListener('pointermove', (e) => { if (Align.active) Align.moved(e); });
+  canvas.addEventListener('pointermove', (e) => Align.moved(e)); // also while playing, so the pointer is in place when alignment opens
+  canvas.addEventListener('pointerleave', () => Align.left());
   canvas.addEventListener('pointerup', () => Align.up());
   canvas.addEventListener('pointercancel', () => Align.up());
 

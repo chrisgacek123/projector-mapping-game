@@ -3,7 +3,7 @@
 const Align = (() => {
   const $ = (id) => document.getElementById(id);
   let host = null;           // { getLayout, setLayout, changed, toWorld, scale, toast, close }
-  let active = false, tool = 'shapes', corners = [], picked = null, drag = false, mouse = { x: 0, y: 0 };
+  let active = false, tool = 'shapes', corners = [], picked = null, drag = false, mouse = { x: 0, y: 0 }, pointing = false;
 
   const HINTS = {
     shapes: 'Clock: drag it into place, pull a white dot to stretch that side, pull the edge between dots to resize, and turn the pink knob to tilt. Shelf: move each corner so the box covers every part the light hits, underside included. Its top edge then marks where the shadow ends. Backspace removes a shelf.',
@@ -148,6 +148,7 @@ const Align = (() => {
 
   function down(e) {
     mouse = host.toWorld(e);
+    pointing = true;
     if (tool === 'trace') {
       corners.push([mouse.x, mouse.y]);
       if (corners.length === 4) finishBrick();
@@ -179,7 +180,9 @@ const Align = (() => {
       } else move(picked, next.x - mouse.x, next.y - mouse.y);
     }
     mouse = next;
+    pointing = true;
   }
+  function left() { pointing = false; }
   function up() { if (drag) { drag = false; commit(); } }
 
   // ---------- keys ----------
@@ -266,7 +269,23 @@ const Align = (() => {
       ctx.stroke();
       corners.forEach((p) => dot(p[0], p[1], '#ffe600'));
     }
+    if (pointing) drawPointer(ctx, px);
   }
 
-  return { init, open, down, moved, up, key, draw, get active() { return active; }, get corners() { return corners; } };
+  // The system cursor is too thin to find on a wall, so draw a big one. Its middle is open to show the exact spot.
+  function drawPointer(ctx, px) {
+    ctx.beginPath();
+    ctx.arc(mouse.x, mouse.y, 16 * px, 0, TAU);
+    for (const [dx, dy] of Object.values(ARROWS)) {
+      ctx.moveTo(mouse.x + dx * 7 * px, mouse.y + dy * 7 * px);
+      ctx.lineTo(mouse.x + dx * 28 * px, mouse.y + dy * 28 * px);
+    }
+    for (const [color, width] of [['#000', 7], ['#fff', 3]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * px;
+      ctx.stroke();
+    }
+  }
+
+  return { init, open, down, moved, left, up, key, draw, get active() { return active; }, get corners() { return corners; } };
 })();
