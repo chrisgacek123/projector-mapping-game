@@ -111,19 +111,19 @@
       ctx.fill();
       return;
     }
-    const { x, y, r } = clock, now = new Date();
+    const now = new Date();
     ctx.fillStyle = '#24211e';
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, TAU);
+    Geo.clockArc(ctx, clock);
     ctx.fill();
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#6d6860';
     const hand = (turns, from, to, width) => {
       const a = turns * TAU - Math.PI / 2;
-      ctx.lineWidth = width * r;
+      ctx.lineWidth = width * Geo.clockSize(clock);
       ctx.beginPath();
-      ctx.moveTo(x + Math.cos(a) * from * r, y + Math.sin(a) * from * r);
-      ctx.lineTo(x + Math.cos(a) * to * r, y + Math.sin(a) * to * r);
+      ctx.moveTo(...Geo.clockPoint(clock, a, 0, from));
+      ctx.lineTo(...Geo.clockPoint(clock, a, 0, to));
       ctx.stroke();
     };
     for (let i = 0; i < 12; i++) hand(i / 12, 0.82, 0.9, 0.025);
@@ -131,7 +131,9 @@
     hand((now.getHours() + minutes / 60) / 12, 0, 0.5, 0.05);
     hand(minutes / 60, 0, 0.74, 0.03);
     ctx.fillStyle = '#3a2c1f';
-    shelves.forEach((s) => ctx.fillRect(s.x, s.y, s.w, s.h));
+    ctx.beginPath();
+    shelves.forEach((q) => Geo.tracePath(ctx, q));
+    ctx.fill();
   }
 
   // Cheap glow: add shrunken copies of the picture back on top of it.
@@ -154,9 +156,9 @@
   function keepDark() {
     ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.arc(layout.clock.x, layout.clock.y, layout.clock.r, 0, TAU);
+    Geo.clockArc(ctx, layout.clock);
     ctx.fill();
-    for (const s of layout.shelves) ctx.fillRect(s.x, s.y, s.w, s.h);
+    for (const q of layout.shelves) { ctx.beginPath(); Geo.tracePath(ctx, q); ctx.fill(); }
   }
 
   function render() {

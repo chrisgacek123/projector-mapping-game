@@ -27,9 +27,10 @@ Asteroids drift toward the clock, and a turret orbits its rim to stop them. The 
 ## Setting it up on a wall
 
 1. Open `index.html` in a browser on the projector's screen and press `F`. There is nothing to install or build.
-2. Press `A`. Drag the circle onto the clock and pull its edge to fit; do the same with the box and the shelf. **Add shelf** adds another box, and Backspace removes the selected one.
-3. Press `2` and click the four corners of each brick, in any order. `D` duplicates a brick, the arrow keys nudge, and Backspace undoes the last corner.
-4. Press `A` again to play.
+2. Press `A`. Drag the circle onto the clock. If the projector sits low or to one side, the clock is an ellipse in the picture: pull the white dots to stretch a side, pull the edge between them to resize, and turn the pink knob to tilt.
+3. Move each corner of the box so it covers every part of the shelf that the light hits, including the underside when the projector is below it. The top edge of the box then sits where the shelf's shadow ends on the wall. **Add shelf** adds another box, and Backspace removes the selected one.
+4. Press `2` and click the four corners of each brick, in any order. `D` duplicates a brick, the arrow keys nudge, and Backspace undoes the last corner.
+5. Press `A` again to play.
 
 Positions save automatically in that browser, for that address. Use **Export file** to back them up or move them to another computer. Until bricks are traced, Living Wall uses a sample wall. Keep the projector and window size the same after aligning.
 

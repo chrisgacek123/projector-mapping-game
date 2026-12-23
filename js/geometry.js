@@ -52,16 +52,49 @@ const Geo = {
     for (let i = 0; i < q.length; i++) best = Math.min(best, Geo.toSegment(x, y, q[i], q[(i + 1) % q.length]).d);
     return best;
   },
-  // Overlap of a circle and a box: the push-out normal and depth, or null.
-  circleBox(x, y, r, b) {
-    const px = Geo.clamp(x, b.x, b.x + b.w), py = Geo.clamp(y, b.y, b.y + b.h);
-    const dx = x - px, dy = y - py, d = Math.hypot(dx, dy);
-    if (d >= r) return null;
-    if (d > 0) return { nx: dx / d, ny: dy / d, depth: r - d };
-    const sides = [
-      { nx: -1, ny: 0, e: x - b.x }, { nx: 1, ny: 0, e: b.x + b.w - x },
-      { nx: 0, ny: -1, e: y - b.y }, { nx: 0, ny: 1, e: b.y + b.h - y },
-    ].sort((a, c) => a.e - c.e);
-    return { nx: sides[0].nx, ny: sides[0].ny, depth: sides[0].e + r };
+  // Overlap of a circle and a four-cornered shape: the push-out normal and depth, or null.
+  circleQuad(x, y, r, q) {
+    let near = { d: Infinity };
+    for (let i = 0; i < q.length; i++) {
+      const a = q[i], b = q[(i + 1) % q.length], s = Geo.toSegment(x, y, a, b);
+      if (s.d < near.d) near = { d: s.d, px: Geo.lerp(a[0], b[0], s.t), py: Geo.lerp(a[1], b[1], s.t), a, b };
+    }
+    const inside = Geo.inQuad(x, y, q);
+    if (!inside && near.d >= r) return null;
+    if (near.d > 1e-6) {
+      const side = inside ? -1 : 1;
+      return { nx: (side * (x - near.px)) / near.d, ny: (side * (y - near.py)) / near.d, depth: r - side * near.d };
+    }
+    // Exactly on an edge: push away from the middle.
+    const [cx, cy] = Geo.centroid(q), l = Math.hypot(near.b[0] - near.a[0], near.b[1] - near.a[1]) || 1;
+    let nx = (near.b[1] - near.a[1]) / l, ny = (near.a[0] - near.b[0]) / l;
+    if (nx * (x - cx) + ny * (y - cy) < 0) { nx = -nx; ny = -ny; }
+    return { nx, ny, depth: r };
   },
+
+  // ---------- the clock ----------
+  // A round clock seen by an off-centre projector is an ellipse { x, y, rx, ry, tilt }.
+  // "Dial" angles are angles on the real, round clock. Mapping them onto the ellipse keeps
+  // the turret's speed and the hour positions even on the wall.
+  clockSize: (c) => Math.sqrt(c.rx * c.ry),
+  spin(x, y, a) { const s = Math.sin(a), k = Math.cos(a); return [x * k - y * s, x * s + y * k]; },
+  // Point at a dial angle, `out` units outside the rim (or a fraction of the way to it).
+  clockPoint(c, dial, out = 0, fraction = 1) {
+    const [dx, dy] = Geo.spin((c.rx * fraction + out) * Math.cos(dial - c.tilt), (c.ry * fraction + out) * Math.sin(dial - c.tilt), c.tilt);
+    return [c.x + dx, c.y + dy];
+  },
+  // Seen from a point: gap to the rim (negative inside), its dial angle, and the rim point facing it.
+  toClock(c, x, y) {
+    const [lx, ly] = Geo.spin(x - c.x, y - c.y, -c.tilt), ux = lx / c.rx, uy = ly / c.ry, k = Math.hypot(ux, uy);
+    if (k < 1e-9) return { gap: -Math.min(c.rx, c.ry), dial: 0, rim: Geo.clockPoint(c, 0) };
+    return {
+      gap: Math.hypot(lx, ly) * (1 - 1 / k), dial: Math.atan2(uy, ux) + c.tilt,
+      rim: [c.x + (x - c.x) / k, c.y + (y - c.y) / k],
+    };
+  },
+  // Adds the clock outline, or part of it between two dial angles, to the current path.
+  clockArc(ctx, c, out = 0, from = 0, to = TAU) {
+    ctx.ellipse(c.x, c.y, c.rx + out, c.ry + out, c.tilt, from - c.tilt, to - c.tilt);
+  },
+  tracePath(ctx, q) { ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); },
 };

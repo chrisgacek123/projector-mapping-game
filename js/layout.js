@@ -5,11 +5,13 @@
 const Layout = (() => {
   const KEY = 'clock-defense-layout-v1';
 
+  const boxQuad = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+
   const defaults = () => ({
     ref: { w: 1920, h: 1080 },
-    clock: { x: 740, y: 540, r: 165 },
+    clock: { x: 740, y: 540, rx: 165, ry: 165, tilt: 0 },
     // One shelf, right at the edge of the picture. Alignment mode can add more.
-    shelves: [{ x: 1690, y: 523, w: 230, h: 34 }],
+    shelves: [boxQuad(1690, 523, 230, 34)], // four [x, y] corners each
     bricks: [], // each brick is four [x, y] corners
   });
 
@@ -18,14 +20,17 @@ const Layout = (() => {
     const num = (v) => { if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error('bad number'); return v; };
     const pos = (v) => { if (num(v) <= 0) throw new Error('bad size'); return v; };
     if (!raw || !Array.isArray(raw.shelves) || !Array.isArray(raw.bricks)) throw new Error('bad layout');
+    const quad = (q) => {
+      if (!Array.isArray(q) || q.length !== 4) throw new Error('bad shape');
+      return q.map((p) => [num(p[0]), num(p[1])]);
+    };
+    const { clock } = raw;
     return {
       ref: { w: pos(raw.ref.w), h: pos(raw.ref.h) },
-      clock: { x: num(raw.clock.x), y: num(raw.clock.y), r: pos(raw.clock.r) },
-      shelves: raw.shelves.map((s) => ({ x: num(s.x), y: num(s.y), w: pos(s.w), h: pos(s.h) })),
-      bricks: raw.bricks.map((q) => {
-        if (!Array.isArray(q) || q.length !== 4) throw new Error('bad brick');
-        return q.map((p) => [num(p[0]), num(p[1])]);
-      }),
+      // Older layouts stored a round clock (r) and upright boxes (x, y, w, h).
+      clock: { x: num(clock.x), y: num(clock.y), rx: pos(clock.rx ?? clock.r), ry: pos(clock.ry ?? clock.r), tilt: num(clock.tilt ?? 0) },
+      shelves: raw.shelves.map((s) => (Array.isArray(s) ? quad(s) : boxQuad(num(s.x), num(s.y), pos(s.w), pos(s.h)))),
+      bricks: raw.bricks.map(quad),
     };
   }
 
@@ -55,5 +60,5 @@ const Layout = (() => {
     return out;
   }
 
-  return { defaults, parse, load, save, sampleBricks };
+  return { boxQuad, defaults, parse, load, save, sampleBricks };
 })();

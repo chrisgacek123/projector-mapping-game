@@ -17,12 +17,12 @@ const Wall = (() => {
 
   function build(layout) {
     clock = layout.clock;
-    unit = clock.r / 165;
+    unit = Geo.clockSize(clock) / 165;
     const quads = (layout.bricks.length ? layout.bricks : Layout.sampleBricks(layout)).map(Geo.order);
     bricks = quads.map((q, i) => {
       const [cx, cy] = Geo.centroid(q);
       return {
-        q, cx, cy, i, phase: hash(i) * 0.9, dist: Math.max(0, Math.hypot(cx - clock.x, cy - clock.y) - clock.r),
+        q, cx, cy, i, phase: hash(i) * 0.9, dist: Math.max(0, Geo.toClock(clock, cx, cy).gap),
         lift: 0, heat: 0, under: 0, wake: 0, ox: 0, oy: 0,
       };
     });
@@ -72,7 +72,7 @@ const Wall = (() => {
       });
     });
 
-    const inClock = (n) => Math.hypot(n.x - clock.x, n.y - clock.y) < clock.r;
+    const inClock = (n) => Geo.toClock(clock, n.x, n.y).gap < 0;
     const link = (a, b) => {
       if (a === b) return;
       const A = nodes[a], B = nodes[b];
@@ -105,7 +105,7 @@ const Wall = (() => {
       nodes.forEach((n, i) => {
         if (n.done || !n.links.size) return;
         if (n.cost < Infinity && (k < 0 || n.cost < nodes[k].cost)) k = i;
-        n.reach = n.reach ?? Math.hypot(n.x - clock.x, n.y - clock.y);
+        n.reach = n.reach ?? Geo.toClock(clock, n.x, n.y).gap;
         if (near < 0 || n.reach < nodes[near].reach) near = i;
       });
       if (k < 0) { if (near < 0) break; k = near; }
@@ -127,7 +127,7 @@ const Wall = (() => {
       for (let s = 0; s < pieces; s++) {
         const x1 = lerp(p.x, n.x, s / pieces), y1 = lerp(p.y, n.y, s / pieces);
         const x2 = lerp(p.x, n.x, (s + 1) / pieces), y2 = lerp(p.y, n.y, (s + 1) / pieces);
-        const dist = Math.max(0, Math.hypot((x1 + x2) / 2 - clock.x, (y1 + y2) / 2 - clock.y) - clock.r);
+        const dist = Math.max(0, Geo.toClock(clock, (x1 + x2) / 2, (y1 + y2) / 2).gap);
         veins.push({ x1, y1, x2, y2, dist, size: Math.min(3, Math.floor(width / gap * 4)) });
       }
     }
@@ -430,7 +430,7 @@ const Wall = (() => {
       ctx.strokeStyle = '#ff1464';
       ctx.lineWidth = 16 * unit * (1 - t) + 1;
       ctx.beginPath();
-      ctx.arc(clock.x, clock.y, clock.r + (8 + 90 * t) * unit, 0, TAU);
+      Geo.clockArc(ctx, clock, (8 + 90 * t) * unit);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

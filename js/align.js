@@ -3,10 +3,10 @@
 const Align = (() => {
   const $ = (id) => document.getElementById(id);
   let host = null;           // { getLayout, setLayout, changed, toWorld, scale, toast, close }
-  let active = false, tool = 'shapes', corners = [], picked = null, drag = null, mouse = { x: 0, y: 0 };
+  let active = false, tool = 'shapes', corners = [], picked = null, drag = false, mouse = { x: 0, y: 0 };
 
   const HINTS = {
-    shapes: 'Drag the circle onto the clock and pull its edge to resize. Drag each box onto a shelf and pull its corners. Click a box and press Backspace to remove it. Traced bricks can be adjusted the same way.',
+    shapes: 'Clock: drag it into place, pull a white dot to stretch that side, pull the edge between dots to resize, and turn the pink knob to tilt. Shelf: move each corner so the box covers every part the light hits, underside included. Its top edge then marks where the shadow ends. Backspace removes a shelf.',
     trace: 'Click the four corners of a brick, in any order. The gaps you leave between bricks become the glowing mortar.',
   };
 
@@ -28,7 +28,8 @@ const Align = (() => {
   function open(value) {
     active = value;
     corners = [];
-    picked = drag = null;
+    picked = null;
+    drag = false;
     $('panel').hidden = !value;
     document.body.classList.toggle('aligning', value);
     if (value) setTool(tool);
@@ -52,7 +53,7 @@ const Align = (() => {
 
   function addShelf() {
     const { shelves, ref } = host.getLayout();
-    const shelf = { x: ref.w * 0.6, y: ref.h * 0.3, w: 230, h: 34 };
+    const shelf = Layout.boxQuad(ref.w * 0.6, ref.h * 0.3, 230, 34);
     shelves.push(shelf);
     setTool('shapes');
     picked = { kind: 'shelf', item: shelf, corner: -1 };
@@ -92,18 +93,26 @@ const Align = (() => {
 
   // ---------- pointer ----------
 
-  // What is under the pointer: { kind, item, corner } or null.
+  // Handles on the clock: right, bottom, left and top of the ellipse, then the tilt knob above it.
+  const RIM = 5, TILT = 4;
+  function clockHandles(c) {
+    const at = (x, y) => { const [dx, dy] = Geo.spin(x, y, c.tilt); return [c.x + dx, c.y + dy]; };
+    return [at(c.rx, 0), at(0, c.ry), at(-c.rx, 0), at(0, -c.ry), at(0, -c.ry - 45 / host.scale())];
+  }
+
+  // What is under the pointer: { kind, item, corner } or null. Corner -1 is the whole shape.
   function find(x, y) {
     const { clock, shelves, bricks } = host.getLayout(), reach = 12 / host.scale();
-    const near = (px, py) => Math.hypot(px - x, py - y) < reach;
+    const near = (p) => Math.hypot(p[0] - x, p[1] - y) < reach;
     for (const s of shelves) {
-      const k = boxCorners(s).findIndex((p) => near(p[0], p[1]));
+      const k = s.findIndex(near);
       if (k >= 0) return { kind: 'shelf', item: s, corner: k };
     }
-    const d = Math.hypot(x - clock.x, y - clock.y);
-    if (Math.abs(d - clock.r) < reach) return { kind: 'clock', item: clock, corner: 0 };
-    for (const s of shelves) if (x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h) return { kind: 'shelf', item: s, corner: -1 };
-    if (d < clock.r) return { kind: 'clock', item: clock, corner: -1 };
+    const handle = clockHandles(clock).findIndex(near), { gap } = Geo.toClock(clock, x, y);
+    if (handle >= 0) return { kind: 'clock', item: clock, corner: handle };
+    if (Math.abs(gap) < reach) return { kind: 'clock', item: clock, corner: RIM };
+    for (const s of shelves) if (Geo.inQuad(x, y, s)) return { kind: 'shelf', item: s, corner: -1 };
+    if (gap < 0) return { kind: 'clock', item: clock, corner: -1 };
     let best = null, bestD = reach;
     for (const q of bricks) q.forEach((p, k) => {
       const c = Math.hypot(p[0] - x, p[1] - y);
@@ -113,19 +122,28 @@ const Align = (() => {
     const q = bricks.find((b) => Geo.inQuad(x, y, b));
     return q ? { kind: 'brick', item: q, corner: -1 } : null;
   }
-  const boxCorners = (s) => [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]];
+
+  const MIN = 15;
+  function resizeClock(c, k) {
+    k = Math.max(k, MIN / Math.min(c.rx, c.ry));
+    c.rx *= k;
+    c.ry *= k;
+  }
 
   function move({ kind, item, corner }, dx, dy) {
-    if (kind === 'brick') (corner < 0 ? item : [item[corner]]).forEach((p) => { p[0] += dx; p[1] += dy; });
+    if (kind !== 'clock') (corner < 0 ? item : [item[corner]]).forEach((p) => { p[0] += dx; p[1] += dy; });
     else if (corner < 0) { item.x += dx; item.y += dy; }
-    else if (kind === 'shelf') {
-      const left = corner === 0 || corner === 3, top = corner < 2, min = 8;
-      const w = Math.max(min, item.w + (left ? -dx : dx)), h = Math.max(min, item.h + (top ? -dy : dy));
-      if (left) item.x += item.w - w;
-      if (top) item.y += item.h - h;
-      item.w = w;
-      item.h = h;
-    } else item.r = Math.max(20, item.r + dx - dy); // nudging the clock edge with arrows
+    else if (corner === RIM) resizeClock(item, 1 + (dx - dy) / Geo.clockSize(item));
+    else if (corner === TILT) item.tilt += (dx + dy) / (item.ry + 45 / host.scale());
+    else {
+      // Stretch one side and leave the opposite side where it is.
+      const axis = corner % 2, size = axis ? 'ry' : 'rx', sign = corner < 2 ? 1 : -1;
+      const grow = Math.max(MIN - item[size], (sign * Geo.spin(dx, dy, -item.tilt)[axis]) / 2);
+      const [sx, sy] = Geo.spin(axis ? 0 : sign * grow, axis ? sign * grow : 0, item.tilt);
+      item[size] += grow;
+      item.x += sx;
+      item.y += sy;
+    }
   }
 
   function down(e) {
@@ -136,7 +154,7 @@ const Align = (() => {
       return;
     }
     picked = find(mouse.x, mouse.y);
-    if (picked) drag = { ...mouse, edge: Math.hypot(mouse.x - picked.item.x, mouse.y - picked.item.y) - picked.item.r };
+    drag = Boolean(picked);
   }
 
   function finishBrick() {
@@ -151,13 +169,18 @@ const Align = (() => {
   function moved(e) {
     const next = host.toWorld(e);
     if (drag && picked) {
-      if (picked.kind === 'clock' && picked.corner === 0) {
-        picked.item.r = Math.max(20, Math.hypot(next.x - picked.item.x, next.y - picked.item.y) - drag.edge);
+      const { kind, item, corner } = picked, turn = (p) => Math.atan2(p.y - item.y, p.x - item.x);
+      if (kind === 'clock' && corner === RIM) {
+        const before = Math.hypot(mouse.x - item.x, mouse.y - item.y);
+        if (before > 1) resizeClock(item, Math.hypot(next.x - item.x, next.y - item.y) / before);
+      } else if (kind === 'clock' && corner === TILT) {
+        const by = turn(next) - turn(mouse);
+        item.tilt += Math.atan2(Math.sin(by), Math.cos(by));
       } else move(picked, next.x - mouse.x, next.y - mouse.y);
     }
     mouse = next;
   }
-  function up() { if (drag) { drag = null; commit(); } }
+  function up() { if (drag) { drag = false; commit(); } }
 
   // ---------- keys ----------
 
@@ -213,16 +236,19 @@ const Align = (() => {
 
     ctx.lineWidth = 3 * px;
     ctx.strokeStyle = picked && picked.item === clock ? '#ffe600' : '#00e5ff';
+    const handles = clockHandles(clock);
     ctx.beginPath();
-    ctx.arc(clock.x, clock.y, clock.r, 0, TAU);
-    ctx.moveTo(clock.x - 14 * px, clock.y); ctx.lineTo(clock.x + 14 * px, clock.y);
-    ctx.moveTo(clock.x, clock.y - 14 * px); ctx.lineTo(clock.x, clock.y + 14 * px);
+    Geo.clockArc(ctx, clock);
+    // Cross through the middle, matching the 12-6 and 9-3 lines of the dial.
+    ctx.moveTo(...handles[0]); ctx.lineTo(...handles[2]);
+    ctx.moveTo(...handles[1]); ctx.lineTo(...handles[TILT]);
     ctx.stroke();
-    for (let i = 0; i < 4; i++) dot(clock.x + Math.cos(i * TAU / 4) * clock.r, clock.y + Math.sin(i * TAU / 4) * clock.r, '#fff');
+    handles.forEach((p, i) => dot(p[0], p[1], picked && picked.item === clock && picked.corner === i ? '#ffe600' : i === TILT ? '#ff2e88' : '#fff'));
     for (const s of shelves) {
       ctx.strokeStyle = picked && picked.item === s ? '#ffe600' : '#39ff14';
-      ctx.strokeRect(s.x, s.y, s.w, s.h);
-      boxCorners(s).forEach((p) => dot(p[0], p[1], '#fff'));
+      path(s);
+      ctx.stroke();
+      s.forEach((p, i) => dot(p[0], p[1], picked && picked.item === s && picked.corner === i ? '#ffe600' : '#fff'));
     }
 
     if (tool === 'trace') {

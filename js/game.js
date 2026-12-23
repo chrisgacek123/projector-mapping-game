@@ -17,7 +17,7 @@ const Game = (() => {
 
   function hourOf(d) { return `${d.toDateString()} ${d.getHours()}`; }
 
-  function setLayout(next) { layout = next; unit = layout.clock.r / 165; }
+  function setLayout(next) { layout = next; unit = Geo.clockSize(layout.clock) / 165; }
   function setBounds(b) { bounds = b; }
 
   function start() {
@@ -28,9 +28,14 @@ const Game = (() => {
 
   // ---------- spawning ----------
 
-  // Point just outside the picture, seen from the clock in the given direction.
+  // Point just outside the picture, seen from the clock in the direction of a dial angle.
+  function aim(dial) {
+    const { clock } = layout, [px, py] = Geo.clockPoint(clock, dial), d = Math.hypot(px - clock.x, py - clock.y);
+    return [(px - clock.x) / d, (py - clock.y) / d];
+  }
+
   function edgePoint(angle, r) {
-    const { x, y } = layout.clock, dx = Math.cos(angle), dy = Math.sin(angle);
+    const { x, y } = layout.clock, [dx, dy] = aim(angle);
     const tx = dx > 0 ? (bounds.x1 + r - x) / dx : dx < 0 ? (bounds.x0 - r - x) / dx : Infinity;
     const ty = dy > 0 ? (bounds.y1 + r - y) / dy : dy < 0 ? (bounds.y0 - r - y) / dy : Infinity;
     const t = Math.min(tx, ty);
@@ -38,9 +43,9 @@ const Game = (() => {
   }
 
   function addAsteroid(x, y, r, speed, extra = {}) {
-    const n = Math.round(rand(9, 13)), aim = Math.atan2(layout.clock.y - y, layout.clock.x - x) + rand(-0.12, 0.12);
+    const n = Math.round(rand(9, 13)), heading = Math.atan2(layout.clock.y - y, layout.clock.x - x) + rand(-0.12, 0.12);
     const a = {
-      x, y, r, speed, vx: Math.cos(aim) * speed, vy: Math.sin(aim) * speed,
+      x, y, r, speed, vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
       rot: rand(0, TAU), spin: rand(-0.8, 0.8), hue: HUES[Math.floor(Math.random() * HUES.length)],
       shape: Array.from({ length: n }, () => rand(0.8, 1.1)),
       hp: r > 30 * unit ? 2 : 1, bounces: 0, drift: 0, entering: true, flash: 0, number: 0, ...extra,
@@ -136,8 +141,8 @@ const Game = (() => {
     turret.cooldown -= dt;
     turret.flash = Math.max(0, turret.flash - dt * 8);
     if (state === 'play' && keys.has('Space') && turret.cooldown <= 0) {
-      const { x, y, r } = layout.clock, dx = Math.cos(turret.angle), dy = Math.sin(turret.angle), at = r + 58 * unit;
-      shots.push({ x: x + dx * at, y: y + dy * at, vx: dx * 850 * unit, vy: dy * 850 * unit });
+      const [x, y] = Geo.clockPoint(layout.clock, turret.angle, 58 * unit), [dx, dy] = aim(turret.angle);
+      shots.push({ x, y, vx: dx * 850 * unit, vy: dy * 850 * unit });
       turret.cooldown = 0.17;
       turret.flash = 1;
     }
@@ -162,11 +167,11 @@ const Game = (() => {
     // Off-screen asteroids slip past shelves until they are clear of them inside the picture.
     // Otherwise a shelf at the very edge would trap whatever arrives from behind it.
     if (a.x < bounds.x0 || a.x > bounds.x1 || a.y < bounds.y0 || a.y > bounds.y1) a.entering = true;
-    else if (a.entering) a.entering = shelves.some((s) => Geo.circleBox(a.x, a.y, a.r * 0.95, s));
+    else if (a.entering) a.entering = shelves.some((s) => Geo.circleQuad(a.x, a.y, a.r * 0.95, s));
 
     for (const s of shelves) {
       if (a.entering) break;
-      const c = Geo.circleBox(a.x, a.y, a.r * 0.95, s);
+      const c = Geo.circleQuad(a.x, a.y, a.r * 0.95, s);
       if (!c) continue;
       a.x += c.nx * c.depth;
       a.y += c.ny * c.depth;
@@ -185,15 +190,15 @@ const Game = (() => {
       Wall.hit(px, py, 0.45);
     }
 
-    const dx = a.x - clock.x, dy = a.y - clock.y, d = Math.hypot(dx, dy) || 1;
-    if (state === 'play' && d < clock.r + a.r * 0.8) {
+    const near = Geo.toClock(clock, a.x, a.y);
+    if (state === 'play' && near.gap < a.r * 0.8) {
       a.dead = true;
-      const x = clock.x + (dx / d) * clock.r, y = clock.y + (dy / d) * clock.r;
+      const [x, y] = near.rim;
       health -= a.number ? 2 : 1;
       shake = a.number ? 1 : 0.6;
       burst(x, y, 10, a.number ? 70 : 30, 380);
       ring(x, y, 10, a.number ? 260 : 150);
-      Wall.hit(x, y, a.number ? 1.5 : 1, Math.atan2(dy, dx));
+      Wall.hit(x, y, a.number ? 1.5 : 1, Math.atan2(y - clock.y, x - clock.x));
       if (health <= 0) endGame();
     }
   }
@@ -296,21 +301,21 @@ const Game = (() => {
 
   // Health marks and turret sit just outside the clock, which itself stays dark.
   function drawRim(ctx) {
-    const { x, y, r } = layout.clock;
+    const { clock } = layout;
     ctx.lineCap = 'butt';
     ctx.lineWidth = 7 * unit;
     for (let i = 0; i < HEALTH; i++) {
       const a = -Math.PI / 2 + (i / HEALTH) * TAU;
       ctx.strokeStyle = i < health ? `hsl(${health > 4 ? 165 : 0} 100% 50%)` : '#26262c';
       ctx.beginPath();
-      ctx.arc(x, y, r + 12 * unit, a + 0.04, a + TAU / HEALTH - 0.04);
+      Geo.clockArc(ctx, clock, 12 * unit, a + 0.04, a + TAU / HEALTH - 0.04);
       ctx.stroke();
     }
     if (state === 'over') return;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(turret.angle);
-    ctx.translate(r + 22 * unit, 0);
+    const [dx, dy] = aim(turret.angle);
+    ctx.translate(...Geo.clockPoint(clock, turret.angle, 22 * unit));
+    ctx.rotate(Math.atan2(dy, dx));
     ctx.scale(unit, unit);
     ctx.lineJoin = 'round';
     ctx.lineWidth = 4;
@@ -343,7 +348,8 @@ const Game = (() => {
   }
 
   function drawText(ctx) {
-    const { x, y, r } = layout.clock, m = 36 * unit;
+    const { x, y, rx, ry, tilt } = layout.clock, m = 36 * unit;
+    const r = Math.hypot(rx * Math.sin(tilt), ry * Math.cos(tilt)); // half the clock's height
     if (state !== 'title') {
       label(ctx, String(score), bounds.x0 + m, bounds.y0 + m * 1.2, 42, '#ffe600', 'left');
       label(ctx, `LEVEL ${level}`, bounds.x0 + m, bounds.y0 + m * 2.4, 20, '#00e5ff', 'left');
