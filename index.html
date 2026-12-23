@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock Defense</title>
+<meta name="description" content="A projection-mapped arcade game that plays around a real wall clock.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<section id="panel" aria-label="Alignment controls" hidden>
+  <h1>Alignment</h1>
+  <div class="tools">
+    <button id="tool-shapes" title="1">Clock &amp; shelves</button>
+    <button id="tool-trace" title="2">Trace bricks</button>
+  </div>
+  <p id="hint"></p>
+  <p id="count"></p>
+  <div class="tools">
+    <button id="save">Save</button>
+    <button id="export">Export file</button>
+    <button id="import">Import file</button>
+    <button id="clear">Clear bricks</button>
+    <button id="done">Done</button>
+  </div>
+  <p class="keys">1 / 2 switch tool · arrows nudge (Shift ×10) · Backspace undo or delete · D duplicate brick · Tab hide this panel · A done</p>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+</section>
+<div id="toast" role="status"></div>
+
+<!-- Plain scripts, not modules, so index.html also works by double-clicking it. -->
+<script src="js/geometry.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/wall.js"></script>
+<script src="js/game.js"></script>
+<script src="js/align.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# Clock Defense
+
+A projection-mapped arcade game for a brick wall with a round clock and three small shelves. The projector lights the bricks around the real objects; the clock face and shelves stay dark.
+
+**[Play the demo](https://chrisgacek123.github.io/projector-mapping-game/?demo)** (keyboard needed; no projector required)
+
+![Numbered boss asteroids closing in on a clock on a glowing brick wall](docs/screenshot.jpg)
+
+## The game
+
+Asteroids drift toward the clock, and a turret orbits its rim to stop them. The shelves deflect asteroids. On every real hour a boss wave arrives with one big asteroid per hour, each coming from its own number on the clock. Surviving the wave repairs the clock.
+
+**Living Wall** (`L`) wakes the bricks up: they breathe with fake depth shading, veins pulse through the mortar from the clock, and a creature moves behind the wall, lifting bricks as it passes. Hits send ripples and glowing cracks through the bricks.
+
+| Key | Action |
+| --- | --- |
+| ← → | Rotate the turret |
+| Space | Start, fire (hold to keep firing) |
+| L | Living Wall on or off |
+| W | Replay the wake-up sequence |
+| A | Alignment mode |
+| F | Fullscreen |
+| P | Pause |
+| H | Test the current hour's boss wave |
+| B | Stand-in wall, for playing without a projector |
+
+## Setting it up on a wall
+
+1. Open `index.html` in a browser on the projector's screen and press `F`. There is nothing to install or build.
+2. Press `A`. Drag the circle onto the clock and pull its edge to fit; do the same with the boxes and shelves.
+3. Press `2` and click the four corners of each brick, in any order. `D` duplicates a brick, the arrow keys nudge, and Backspace undoes the last corner.
+4. Press `A` again to play.
+
+Positions save automatically in that browser, for that address. Use **Export file** to back them up or move them to another computer. Until bricks are traced, Living Wall uses a sample wall. Keep the projector and window size the same after aligning.
+
+## How it works
+
+Plain JavaScript and one 2D canvas, with no libraries.
+
+- `js/layout.js` stores the traced positions and checks imported files.
+- `js/wall.js` runs Living Wall. It turns the gaps between traced bricks into a network, then grows a shortest-path tree through it from the clock; that tree is the veins.
+- `js/game.js` runs the game at a fixed time step.
+- `js/align.js` is alignment mode.
+- `js/main.js` handles input and drawing. It paints the clock and shelves black last, so no effect can light them.

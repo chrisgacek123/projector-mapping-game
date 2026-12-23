@@ -1,0 +1,28 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: none; touch-action: none; }
+body.aligning #stage { cursor: crosshair; }
+
+#panel {
+  position: fixed; left: 16px; bottom: 16px; width: 330px; box-sizing: border-box; padding: 14px 16px;
+  background: #000; color: #fff; border: 2px solid #00e5ff; border-radius: 6px;
+  font: 14px/1.4 "Avenir Next", "Segoe UI", sans-serif;
+}
+#panel[hidden] { display: none; }
+#panel h1 { margin: 0 0 10px; font-size: 17px; }
+#panel p { margin: 10px 0; }
+#panel .keys { margin-bottom: 0; font-size: 12px; color: #b9c4c9; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+button {
+  font: inherit; color: #fff; background: #14262b; border: 1px solid #3b6d78;
+  border-radius: 4px; padding: 5px 10px; cursor: pointer;
+}
+button:hover { background: #1f3d45; }
+button:focus-visible { outline: 2px solid #ffe600; outline-offset: 2px; }
+button.on { background: #00e5ff; border-color: #00e5ff; color: #000; }
+
+#toast {
+  position: fixed; top: 24px; left: 50%; transform: translateX(-50%); padding: 8px 16px;
+  background: #000; color: #ffe600; border: 1px solid #ffe600; border-radius: 4px;
+  font: 600 15px "Avenir Next", "Segoe UI", sans-serif; opacity: 0; transition: opacity .25s; pointer-events: none;
+}
+#toast.show { opacity: 1; }
